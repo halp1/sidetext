@@ -597,7 +597,10 @@ enum WebScripts {
                     if (interrupted) { return 'interrupted'; }
                     if (selectedURL && location.href !== selectedURL && location.href !== startURL) {
                         const routeID = value => new URL(value).pathname.match(/\/conversations\/([^/]+)\/?$/)?.[1];
-                        if (new URL(location.href).origin !== new URL(startURL).origin || !routeID(selectedURL) || routeID(location.href) !== routeID(selectedURL)) { return 'interrupted'; }
+                        if (new URL(location.href).origin !== new URL(startURL).origin || !routeID(selectedURL) || routeID(location.href) !== routeID(selectedURL)) {
+                            interrupted = true;
+                            return 'interrupted';
+                        }
                     }
                     const current = target();
                     if (!current) { return matchFailure; }

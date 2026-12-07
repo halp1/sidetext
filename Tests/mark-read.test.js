@@ -158,6 +158,7 @@ function makeFixture(options = {}) {
         postSelection = true
         if (!options.neverClears) target.anchor.setAttribute('data-e2e-is-unread', 'false')
         if (options.userInput) document.dispatchEvent({ type: options.userInput, isTrusted: true })
+        if (options.navigateToSettings) history.pushState({}, '', '/web/settings')
         if (options.originalChanged) {
           original.snippet.textContent = 'New message arrived while copying the OTP'
           original.snippet._innerText = original.snippet.textContent
@@ -343,6 +344,13 @@ for (const userInput of ['pointerdown', 'keydown']) {
     assert.equal(unread(fixture.target), 'false')
   })
 }
+
+test('navigation away from the target interrupts mark-read without restoring history', async () => {
+  const fixture = await run({ navigateToSettings: true })
+  assert.equal(fixture.status, 'interrupted')
+  assert.equal(fixture.stats.backs, 0)
+  assert.equal(fixture.context.location.pathname, '/web/settings')
+})
 
 for (const change of ['originalChanged', 'originalReadChanged']) {
   test(`${change} never reopens the original conversation and consumes new unread content`, async () => {
