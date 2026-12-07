@@ -273,9 +273,8 @@ enum WebScripts {
             return 'unknown';
         }
 
-        function evaluate() {
+        function evaluate(state = read()) {
             const now = performance.now();
-            const state = read();
             if (state !== observed) { observed = state; since = now; }
             if (thresholdTimer !== null) { clearTimeout(thresholdTimer); thresholdTimer = null; }
             const hold = state === 'offline' && !offlinePosted ? OFFLINE_AFTER_MS
@@ -295,7 +294,8 @@ enum WebScripts {
 
         new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true });
         window.addEventListener('online', schedule);
-        window.addEventListener('offline', schedule);
+        // Even an outage shorter than the DOM debounce breaks the hold.
+        window.addEventListener('offline', function() { evaluate('unknown'); });
         evaluate();
     })();
     """#

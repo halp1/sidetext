@@ -298,6 +298,32 @@ test('the Mac losing its connection is not reported as the phone, and does not c
   assert.deepEqual(states(page.posts), ['offline'], 'A hidden phone banner is not proof the phone recovered')
 })
 
+test('a brief Mac network outage restarts both phone status holds', () => {
+  const session = makeSession()
+  const page = session.load({ banner: true })
+
+  const interruptNetwork = () => {
+    page.setBrowserOnline(false)
+    session.advance(100)
+    page.setBrowserOnline(true)
+  }
+
+  session.advance(24 * SECOND)
+  interruptNetwork()
+  session.advance(2 * SECOND)
+  assert.deepEqual(states(page.posts), [], 'The offline hold must be uninterrupted')
+  session.advance(25 * SECOND)
+  assert.deepEqual(states(page.posts), ['offline'])
+
+  page.showBanner(null)
+  session.advance(9 * SECOND)
+  interruptNetwork()
+  session.advance(2 * SECOND)
+  assert.deepEqual(states(page.posts), ['offline'], 'The recovery hold must be uninterrupted')
+  session.advance(10 * SECOND)
+  assert.deepEqual(states(page.posts), ['offline', 'online'])
+})
+
 test('pages without the conversation list, such as pairing, never post', () => {
   const session = makeSession()
   const page = session.load({ conversations: false })
