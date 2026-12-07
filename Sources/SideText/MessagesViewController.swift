@@ -27,7 +27,11 @@ final class MessagesViewController: NSViewController {
     private var activeReply: PendingReply?
     private var replyComposerURL: URL?
     private var replyTimeout: DispatchWorkItem?
-    private var pendingReadMessages: [IncomingMessage] = []
+    private struct PendingRead {
+        let message: IncomingMessage
+        var completions: [(String?) -> Void]
+    }
+    private var pendingReadMessages: [PendingRead] = []
     private var markingRead = false
 
     override func loadView() {
@@ -142,15 +146,20 @@ final class MessagesViewController: NSViewController {
 
     // MARK: Mark read (auto-copied codes and the notification action)
 
-    func queueMarkRead(_ message: IncomingMessage) {
-        if !pendingReadMessages.contains(message) { pendingReadMessages.append(message) }
+    func queueMarkRead(_ message: IncomingMessage, completion: ((String?) -> Void)? = nil) {
+        if let index = pendingReadMessages.firstIndex(where: { $0.message == message }) {
+            if let completion { pendingReadMessages[index].completions.append(completion) }
+        } else {
+            pendingReadMessages.append(PendingRead(message: message, completions: completion.map { [$0] } ?? []))
+        }
         processNextRead()
     }
 
     private func processNextRead() {
         guard !markingRead, activeReply == nil, pendingReplies.isEmpty,
               conversationsReady, !pendingReadMessages.isEmpty else { return }
-        let message = pendingReadMessages.removeFirst()
+        let request = pendingReadMessages.removeFirst()
+        let message = request.message
         let cid = message.trustedConversationID ?? ""
         markingRead = true
         webView.callAsyncJavaScript(WebScripts.markConversationRead(cid: cid, body: message.body,
@@ -159,12 +168,16 @@ final class MessagesViewController: NSViewController {
                                     arguments: [:], in: nil, in: .page) { [weak self] result in
             guard let self else { return }
             self.markingRead = false
+            let status: String?
             switch result {
             case .success(let value):
+                status = value as? String
                 Log.info("Mark-read result: \(value)", category: "Read")
             case .failure:
+                status = nil
                 Log.error("Could not mark conversation read", category: "Read")
             }
+            request.completions.forEach { $0(status) }
             self.processNextReply()
             self.processNextRead()
         }

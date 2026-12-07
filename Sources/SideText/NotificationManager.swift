@@ -4,7 +4,8 @@ import UserNotifications
 protocol NotificationManagerDelegate: AnyObject {
     func notificationManager(_ m: NotificationManager, didRequestReply text: String, to message: IncomingMessage)
     func notificationManager(_ m: NotificationManager, didOpen message: IncomingMessage)
-    func notificationManager(_ m: NotificationManager, didRequestMarkRead message: IncomingMessage)
+    func notificationManager(_ m: NotificationManager, didRequestMarkRead message: IncomingMessage,
+                             completion: @escaping (String?) -> Void)
 }
 
 /// Native notifications for incoming messages, with inline reply and one-click code copy.
@@ -142,9 +143,13 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
                 return NotificationReadCandidate(identifier: request.identifier, date: sibling.date, message: message)
             }
             let selection = tapped.markReadSelection(in: candidates)
-            self.center.removeDeliveredNotifications(withIdentifiers: selection.identifiers)
             Log.info("Notification mark-read requested", category: "Notifications")
-            DispatchQueue.main.async { self.delegate?.notificationManager(self, didRequestMarkRead: selection.message) }
+            DispatchQueue.main.async {
+                self.delegate?.notificationManager(self, didRequestMarkRead: selection.message) { result in
+                    let ids = selection.identifiersToRemove(after: result)
+                    if !ids.isEmpty { self.center.removeDeliveredNotifications(withIdentifiers: ids) }
+                }
+            }
         }
     }
 

@@ -139,8 +139,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, Noti
         messagesVC.open(message: message)
     }
 
-    func notificationManager(_ m: NotificationManager, didRequestMarkRead message: IncomingMessage) {
-        messagesVC.queueMarkRead(message)
+    func notificationManager(_ m: NotificationManager, didRequestMarkRead message: IncomingMessage,
+                             completion: @escaping (String?) -> Void) {
+        messagesVC.queueMarkRead(message, completion: completion)
     }
 
     // MARK: Actions

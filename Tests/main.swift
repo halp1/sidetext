@@ -129,7 +129,7 @@ let tapped = NotificationReadCandidate(identifier: "tapped", date: older, messag
 let otherAlex = NotificationReadCandidate(identifier: "other", date: newer, message: IncomingMessage(title: "Alex", body: "Are we still meeting?"))
 let ambiguousThread = tapped.markReadSelection(in: [tapped, otherAlex])
 expect(ambiguousThread.message, tapped.message, "mark-read for a name-only thread uses the tapped message")
-expect(ambiguousThread.identifiers, ["tapped"], "mark-read leaves another same-name alert delivered")
+expect(ambiguousThread.identifiersToRemove(after: "read"), ["tapped"], "mark-read leaves another same-name alert delivered")
 
 let trustedTapped = NotificationReadCandidate(identifier: "tapped", date: older, message: m1!)
 var newerMessage = m1!
@@ -141,7 +141,13 @@ guessedMessage.body = "Message with the same guessed ID"
 let guessed = NotificationReadCandidate(identifier: "guessed", date: Date(timeIntervalSince1970: 3), message: guessedMessage)
 let verifiedThread = trustedTapped.markReadSelection(in: [trustedTapped, trustedNewest, guessed])
 expect(verifiedThread.message, newerMessage, "mark-read uses the latest preview for a verified thread")
-expect(Set(verifiedThread.identifiers), ["tapped", "newest"], "mark-read clears verified thread siblings")
+
+for result: String? in ["draft-present", "interrupted", "timeout", nil] {
+    expect(verifiedThread.identifiersToRemove(after: result), [], "keeps alerts after mark-read failure: \(result ?? "script error")")
+}
+for result in ["read", "already-read"] {
+    expect(Set(verifiedThread.identifiersToRemove(after: result)), ["tapped", "newest"], "clears verified alerts after \(result)")
+}
 
 print(failures == 0 ? "All tests passed" : "\(failures) test(s) failed")
 exit(failures == 0 ? 0 : 1)
