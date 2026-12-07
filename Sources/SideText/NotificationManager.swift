@@ -129,18 +129,22 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
 
     func removeAllDelivered() { center.removeAllDeliveredNotifications() }
 
-    /// Mark-read only succeeds against the thread's latest preview, so use the newest
-    /// notification in the same thread and clear the rest of that thread.
+    /// A verified thread can use the latest notification to match the page's current preview.
     private func markThreadRead(from notification: UNNotification, fallback: IncomingMessage) {
         let thread = notification.request.content.threadIdentifier
+        let tapped = NotificationReadCandidate(identifier: notification.request.identifier, date: notification.date, message: fallback)
         center.getDeliveredNotifications { delivered in
-            let siblings = delivered.filter { $0.request.content.threadIdentifier == thread }
-            let newest = (siblings + [notification]).max { $0.date < $1.date }
-            let message = (newest?.request.content.userInfo[self.messageKey] as? Data)
-                .flatMap { try? JSONDecoder().decode(IncomingMessage.self, from: $0) } ?? fallback
-            self.center.removeDeliveredNotifications(withIdentifiers: siblings.map(\.request.identifier))
+            let candidates = delivered.compactMap { sibling -> NotificationReadCandidate? in
+                let request = sibling.request
+                guard request.content.threadIdentifier == thread,
+                      let data = request.content.userInfo[self.messageKey] as? Data,
+                      let message = try? JSONDecoder().decode(IncomingMessage.self, from: data) else { return nil }
+                return NotificationReadCandidate(identifier: request.identifier, date: sibling.date, message: message)
+            }
+            let selection = tapped.markReadSelection(in: candidates)
+            self.center.removeDeliveredNotifications(withIdentifiers: selection.identifiers)
             Log.info("Notification mark-read requested", category: "Notifications")
-            DispatchQueue.main.async { self.delegate?.notificationManager(self, didRequestMarkRead: message) }
+            DispatchQueue.main.async { self.delegate?.notificationManager(self, didRequestMarkRead: selection.message) }
         }
     }
 

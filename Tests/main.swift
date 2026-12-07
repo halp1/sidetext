@@ -101,5 +101,26 @@ expect(roundTrip.trustedConversationID, "12345", "trusted ID survives notificati
 let oldNotification = Data(#"{"title":"Acme","body":"hi","conversationID":"12345"}"#.utf8)
 expect((try? JSONDecoder().decode(IncomingMessage.self, from: oldNotification))?.trustedConversationID, nil, "old notifications decode without a trusted ID")
 
+// Notifications can share a thread identifier based on their display name alone.
+let older = Date(timeIntervalSince1970: 1)
+let newer = Date(timeIntervalSince1970: 2)
+let tapped = NotificationReadCandidate(identifier: "tapped", date: older, message: IncomingMessage(title: "Alex", body: "See you soon"))
+let otherAlex = NotificationReadCandidate(identifier: "other", date: newer, message: IncomingMessage(title: "Alex", body: "Are we still meeting?"))
+let ambiguousThread = tapped.markReadSelection(in: [tapped, otherAlex])
+expect(ambiguousThread.message, tapped.message, "mark-read for a name-only thread uses the tapped message")
+expect(ambiguousThread.identifiers, ["tapped"], "mark-read leaves another same-name alert delivered")
+
+let trustedTapped = NotificationReadCandidate(identifier: "tapped", date: older, message: m1!)
+var newerMessage = m1!
+newerMessage.body = "Another message in the same conversation"
+let trustedNewest = NotificationReadCandidate(identifier: "newest", date: newer, message: newerMessage)
+var guessedMessage = newerMessage
+guessedMessage.trustedConversationID = nil
+guessedMessage.body = "Message with the same guessed ID"
+let guessed = NotificationReadCandidate(identifier: "guessed", date: Date(timeIntervalSince1970: 3), message: guessedMessage)
+let verifiedThread = trustedTapped.markReadSelection(in: [trustedTapped, trustedNewest, guessed])
+expect(verifiedThread.message, newerMessage, "mark-read uses the latest preview for a verified thread")
+expect(Set(verifiedThread.identifiers), ["tapped", "newest"], "mark-read clears verified thread siblings")
+
 print(failures == 0 ? "All tests passed" : "\(failures) test(s) failed")
 exit(failures == 0 ? 0 : 1)
