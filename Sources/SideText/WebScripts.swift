@@ -147,15 +147,16 @@ enum WebScripts {
         let lastUnread = -1;
         function countUnread() {
             const items = document.querySelectorAll('mws-conversation-list-item');
+            if (!items.length && !document.querySelector('mws-conversations-list, [data-e2e-conversation-list]')) { return; }
             let n = 0;
             items.forEach(function(item) {
                 const a = item.querySelector('a');
                 const state = a && a.getAttribute('data-e2e-is-unread');
-                if (state === 'true' || (state == null && (item.querySelector('.unread') || (a && /\bunread\b/.test(a.className))))) { n += 1; }
+                if (state === 'true' || (state == null && item.querySelector('.unread'))) { n += 1; }
             });
             if (n !== lastUnread) {
                 lastUnread = n;
-                post('unreadCount', { count: n, rows: items.length });
+                post('unreadCount', { count: n });
             }
         }
         setInterval(countUnread, 2000);

@@ -383,8 +383,7 @@ extension MessagesViewController: WKScriptMessageHandler {
                 clickSendButton(at: CGPoint(x: x, y: y))
             }
         case WebScripts.unreadHandler:
-            if let body = message.body as? [String: Any], let count = body["count"] as? Int,
-               (body["rows"] as? Int ?? 0) > 0 {
+            if let body = message.body as? [String: Any], let count = body["count"] as? Int, count >= 0 {
                 DockManager.shared.setPageUnread(count)
             }
         case WebScripts.phoneStatusHandler:
