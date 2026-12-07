@@ -66,6 +66,13 @@ expect(OTPExtractor.extract(from: "Verify your postal code is 61820"), nil, "a p
 expect(OTPExtractor.extract(from: "Code 61820"), "61820", "standalone code still accepts five digits")
 expect(OTPExtractor.extract(from: "Security code: 482913"), "482913", "security code remains a supported OTP cue")
 
+expect(OTPExtractor.extract(from: "Verify by 2026/12/07 using 482913."), "482913", "slash-delimited date does not compete with an OTP")
+expect(OTPExtractor.extract(from: "Sign in before 2026/12/07"), nil, "date without an OTP does not intercept the message")
+expect(OTPExtractor.extract(from: "Sign in before 2026-12-07. PIN 2026"), "2026", "same digits can be an OTP outside the date")
+for date in ["12/07/2026", "07.12.2026", "12/2026"] {
+    expect(OTPExtractor.extract(from: "Password resets on \(date)"), nil, "date \(date) is not an OTP")
+}
+
 // Automatic OTP handling must leave ordinary messages visible.
 for body in ["Shipping update: order 482913 is on its way.", "Your zipcode is 61820.", "Скидка по штрихкоду 123456"] {
     let message = IncomingMessage(title: "Store", body: body)

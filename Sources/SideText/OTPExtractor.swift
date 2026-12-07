@@ -35,9 +35,16 @@ enum OTPExtractor {
         pattern: #"\b(?:postal|zip)\h+code\b(?:\h+is\b)?\h*[:=]?\h*(?:\d{5}-\d{4}|\d{4,8})(?![\w-])"#,
         options: [.caseInsensitive])
 
+    private static let dateRegex: NSRegularExpression = {
+        let year = #"(?:19|20|21)\d{2}"#
+        let yearFirst = #"\#(year)([/.-])\d{1,2}\1\d{1,2}"#
+        let yearLast = #"\d{1,2}([/.-])\d{1,2}\2\#(year)"#
+        let monthAndYear = #"(?:0?[1-9]|1[0-2])/\#(year)"#
+        return try! NSRegularExpression(pattern: #"(?<!\d)(?:\#(yearFirst)|\#(yearLast)|\#(monthAndYear))(?!\d)"#)
+    }()
+
     static func extract(from text: String) -> String? {
         let normalized = text.precomposedStringWithCanonicalMapping
-        let lower = normalized.lowercased()
         let ns = normalized as NSString
         // Compare keyword and code offsets in UTF-16 on the same normalized text.
         let range = NSRange(location: 0, length: ns.length)
@@ -50,9 +57,11 @@ enum OTPExtractor {
             .map { $0.range.location }.filter { !isPostal($0) }
         guard !keywordOffsets.isEmpty else { return nil }
 
+        let dateRanges = dateRegex.matches(in: normalized, range: range).map(\.range)
         let matches = codeRegex.matches(in: normalized, range: range)
         let candidates: [(code: String, location: Int)] = matches.compactMap { m in
-            guard !isPostal(m.range.location) else { return nil }
+            guard !isPostal(m.range.location),
+                  !dateRanges.contains(where: { NSIntersectionRange(m.range, $0).length > 0 }) else { return nil }
             var code = ns.substring(with: m.range(at: 1))
             if code.contains("-"), let dash = code.lastIndex(of: "-"),
                code[code.startIndex..<dash].allSatisfy({ $0.isLetter }) {
@@ -60,9 +69,6 @@ enum OTPExtractor {
             }
             code = code.replacingOccurrences(of: " ", with: "").replacingOccurrences(of: "-", with: "")
             guard code.count >= 4, code.count <= 8 else { return nil }
-            // Skip things that look like years in a date context.
-            if code.count == 4, let y = Int(code), (1900...2100).contains(y),
-               lower.contains("\(y)-") || lower.contains("/\(y)") { return nil }
             return (code, m.range.location)
         }
         guard !candidates.isEmpty else { return nil }
