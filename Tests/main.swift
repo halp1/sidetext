@@ -54,6 +54,10 @@ expect(OTPExtractor.extract(from: "For help with your code, see ticket 908133. Y
 expect(OTPExtractor.extract(from: "再送です。確認コードは 482913 です。"), "482913", "Japanese keyword can sit inside unspaced text")
 expect(OTPExtractor.extract(from: "Ihre Besta\u{308}tigung: 482913"), "482913", "matches decomposed accented keywords")
 
+for keyword in ["Bestätigungscode", "Verifizierungscode", "Sicherheitscode", "Einmalcode"] {
+    expect(OTPExtractor.extract(from: "Ihr \(keyword) lautet 482913."), "482913", "matches German compound OTP keyword \(keyword)")
+}
+
 // Notification payload: Google Messages dictionary form (as decompiled from Texty).
 let dictPayload: [String: Any] = [
     "title": "Alex",

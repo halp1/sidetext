@@ -12,6 +12,7 @@ enum OTPExtractor {
         // French / Spanish / Portuguese / Italian / German
         "code de", "mot de passe", "código", "codigo", "contraseña", "senha", "codice",
         "verifica", "bestätigung", "passwort", "anmeldung", "verifizierung", "einmal",
+        "bestätigungscode", "verifizierungscode", "sicherheitscode", "einmalcode",
         // Russian
         "код", "пароль",
     ]
