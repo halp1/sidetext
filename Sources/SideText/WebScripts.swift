@@ -274,7 +274,7 @@ enum WebScripts {
         }
 
         function evaluate() {
-            const now = Date.now();
+            const now = performance.now();
             const state = read();
             if (state !== observed) { observed = state; since = now; }
             if (thresholdTimer !== null) { clearTimeout(thresholdTimer); thresholdTimer = null; }

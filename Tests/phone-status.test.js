@@ -35,6 +35,7 @@ function makeSession() {
   const storage = new Map()
   const session = {
     now: 0,
+    wallClockOffset: 0,
     posts: [],
     timers: [],
     sessionStorage: {
@@ -106,7 +107,8 @@ function loadPage(session, { conversations = true, online = true, banner = false
     navigator,
     sessionStorage: session.sessionStorage,
     console,
-    Date: { now: () => session.now },
+    Date: { now: () => session.now + session.wallClockOffset },
+    performance: { now: () => session.now },
     setTimeout: (callback, delay = 0) => {
       const id = ++timerID
       session.timers.push({ id, at: session.now + Math.max(0, Number(delay) || 0), callback })
@@ -204,6 +206,24 @@ test('a banner already on screen when the script starts still waits out the hold
   assert.deepEqual(page.posts, [])
   session.advance(2 * SECOND)
   assert.deepEqual(states(page.posts), ['offline'])
+})
+
+test('wall clock jumps neither shorten the offline hold nor delay recovery', () => {
+  const session = makeSession()
+  const page = session.load({ banner: true })
+  session.advance(5 * SECOND)
+  session.wallClockOffset += 60 * SECOND
+  page.showBanner(phoneBanner())
+  session.advance(250)
+  assert.deepEqual(states(page.posts), [], 'A clock jump is not elapsed offline time')
+  session.advance(20 * SECOND)
+  assert.deepEqual(states(page.posts), ['offline'])
+
+  page.showBanner(null)
+  session.advance(SECOND)
+  session.wallClockOffset -= 120 * SECOND
+  session.advance(10 * SECOND)
+  assert.deepEqual(states(page.posts), ['offline', 'online'])
 })
 
 test('a banner that clears during initial load posts nothing', () => {
