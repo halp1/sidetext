@@ -68,6 +68,10 @@ function makeFixture(options = {}) {
     target.anchor.setAttribute('data-e2e-conversation', CID)
     target.anchor.removeAttribute('href')
   }
+  if (options.conflictingIdentity) {
+    target.anchor.setAttribute('data-e2e-conversation', CID)
+    target.anchor.setAttribute('href', '/web/u/0/conversations/67890')
+  }
   if (options.crossOrigin) target.anchor.setAttribute('href', `https://evil.example/web/conversations/${CID}`)
   if (options.cidPrefix) target.anchor.setAttribute('href', `/web/conversations/${CID}9`)
   if (options.ambiguousSnippet) add(target.anchor, 'div', { 'data-e2e-conversation-snippet': '' }, BODY)
@@ -220,7 +224,7 @@ test('inline reply does not open a same-name conversation with a different previ
 test('inline reply can select a unique exact sender and preview', () => {
   const fixture = runReplyTarget({ fallback: true })
   assert.deepEqual(fixture.stats.clicks, [fixture.target.id])
-  assert.equal(fixture.status, fixture.target.id)
+  assert.equal(fixture.status, `/web/u/0/conversations/${fixture.target.id}`)
 })
 
 test('inline reply refuses two identical sender and preview matches', () => {
@@ -232,11 +236,17 @@ test('inline reply refuses two identical sender and preview matches', () => {
 test('inline reply can select a trusted ID without an href when the preview changes', () => {
   const fixture = runReplyTarget({ trustedCID: true, directIdentity: true, body: 'The sender sent a newer message.' })
   assert.deepEqual(fixture.stats.clicks, [fixture.target.id])
-  assert.equal(fixture.status, fixture.target.id)
+  assert.equal(fixture.status, `/web/u/0/conversations/${fixture.target.id}`)
 })
 
 test('inline reply with a trusted ID refuses an exact snippet on a different ID', () => {
   const fixture = runReplyTarget({ trustedCID: true, fallback: true })
+  assertNoSelection(fixture)
+  assert.equal(fixture.status, null)
+})
+
+test('inline reply refuses to reconcile a trusted ID with a conflicting href', () => {
+  const fixture = runReplyTarget({ trustedCID: true, conflictingIdentity: true })
   assertNoSelection(fixture)
   assert.equal(fixture.status, null)
 })

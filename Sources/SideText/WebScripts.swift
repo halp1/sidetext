@@ -501,7 +501,7 @@ enum WebScripts {
         """#
     }
 
-    /// Selects a unique reply target and returns the ID expected in the composer route.
+    /// Selects a unique reply target and returns its account-specific route.
     static func selectReplyConversation(cid: String?, name: String?, phone: String?, body: String) -> String {
         #"""
         (function() {
@@ -517,28 +517,35 @@ enum WebScripts {
                 const explicitID = anchor.getAttribute('data-e2e-conversation');
                 const href = anchor.getAttribute('href');
                 let id = explicitID;
+                let path;
                 if (href) {
                     try {
                         const url = new URL(href, location.href);
                         const route = url.pathname.match(/^\/web\/(?:u\/\d+\/)?conversations\/([^/]+)\/?$/);
-                        id = url.origin === location.origin && route ? decodeURIComponent(route[1]) : null;
-                    } catch (_) { id = null; }
+                        if (url.origin !== location.origin || !route) { continue; }
+                        id = decodeURIComponent(route[1]);
+                        if (explicitID && explicitID !== id) { continue; }
+                        path = url.pathname.replace(/\/$/, '');
+                    } catch (_) { continue; }
+                } else {
+                    const scope = location.pathname.match(/^(\/web\/(?:u\/\d+\/)?conversations)(?:\/[^/]+)?\/?$/);
+                    if (!id || !scope) { continue; }
+                    path = scope[1] + '/' + encodeURIComponent(id);
                 }
-                if (!id) { continue; }
                 if (cid) {
-                    if (id === cid || explicitID === cid) { matches.push({ anchor, id }); }
+                    if (id === cid) { matches.push({ anchor, path }); }
                 } else if (preview) {
                     const sender = row.querySelector('[data-e2e-conversation-name]');
                     const snippets = row.querySelectorAll('[data-e2e-conversation-snippet]');
                     if (sender && names.includes(normalize(sender.innerText || sender.textContent)) && snippets.length === 1 &&
                         [snippets[0].innerText, snippets[0].textContent].some(text => normalize(text) === preview)) {
-                        matches.push({ anchor, id });
+                        matches.push({ anchor, path });
                     }
                 }
             }
             if (matches.length !== 1) { return null; }
             matches[0].anchor.click();
-            return matches[0].id;
+            return matches[0].path;
         })();
         """#
     }
@@ -689,12 +696,14 @@ enum WebScripts {
     /// Fills the composer and reports the enabled Send button's position to native code,
     /// which then clicks it with a real mouse event (synthetic DOM clicks are ignored by
     /// the Google Messages composer in some states).
-    static func fillReply(_ text: String) -> String {
+    static func fillReply(_ text: String, url: String, replyID: String) -> String {
         #"""
         (function() {
-            const body = \#(jsString(text));
+            const body = \#(jsString(text)), url = \#(jsString(url)), replyID = \#(jsString(replyID));
+            if (location.href !== url) { return 'wrong-conversation'; }
             const box = document.querySelector('textarea[data-e2e-message-input-box]');
             if (!box) { return 'missing'; }
+            if (box.value) { return 'draft-present'; }
             box.focus();
             box.value = body;
             box.dispatchEvent(new Event('input', { bubbles: true }));
@@ -703,24 +712,32 @@ enum WebScripts {
                 return Array.from(document.querySelectorAll('button[data-e2e-send-text-button]'))
                     .find(function(b) { return b.offsetParent !== null && !b.disabled && b.getAttribute('disabled') == null; });
             }
-            function report(btn) {
-                const r = btn.getBoundingClientRect();
-                window.webkit.messageHandlers.sendButtonLocation.postMessage({
-                    x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2)
-                });
+            function report(payload) {
+                window.webkit.messageHandlers.sendButtonLocation.postMessage({ ...payload, replyID });
             }
             let done = false;
             function attempt() {
                 if (done) { return true; }
+                if (location.href !== url || !box.isConnected || box.value !== body) {
+                    done = true;
+                    report({ error: 'composer-changed' });
+                    return true;
+                }
                 const btn = visibleButton();
-                if (btn) { done = true; report(btn); return true; }
-                return false;
+                if (!btn) { return false; }
+                done = true;
+                const r = btn.getBoundingClientRect();
+                report({ x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) });
+                return true;
             }
             setTimeout(function() {
                 if (attempt()) { return; }
                 const obs = new MutationObserver(function() { if (attempt()) { obs.disconnect(); } });
                 obs.observe(document.body, { childList: true, subtree: true, attributes: true });
-                setTimeout(function() { obs.disconnect(); if (!done) { window.webkit.messageHandlers.sendButtonLocation.postMessage({ error: 'timeout' }); } }, 10000);
+                setTimeout(function() {
+                    obs.disconnect();
+                    if (!done) { done = true; report({ error: 'timeout' }); }
+                }, 10000);
             }, 200);
             return 'filled';
         })();
@@ -735,14 +752,18 @@ enum WebScripts {
     })();
     """#
 
-    static let domClickSend = #"""
-    (function() {
-        const btn = Array.from(document.querySelectorAll('button[data-e2e-send-text-button]'))
-            .find(function(b) { return b.offsetParent !== null; });
-        if (btn) { btn.click(); return true; }
-        return false;
-    })();
-    """#
+    static func domClickSend(url: String, text: String) -> String {
+        #"""
+        (function() {
+            const box = document.querySelector('textarea[data-e2e-message-input-box]');
+            if (location.href !== \#(jsString(url)) || !box || box.value !== \#(jsString(text))) { return false; }
+            const btn = Array.from(document.querySelectorAll('button[data-e2e-send-text-button]'))
+                .find(function(b) { return b.offsetParent !== null && !b.disabled; });
+            if (btn) { btn.click(); return true; }
+            return false;
+        })();
+        """#
+    }
 
     static let startNewMessage = #"""
     (function() {

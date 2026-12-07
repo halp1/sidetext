@@ -14,6 +14,14 @@ if CommandLine.arguments.contains("--reply-target-script") {
     print(WebScripts.selectReplyConversation(cid: cid, name: "Acme", phone: nil, body: "Your verification code is 482913."))
     exit(0)
 }
+if CommandLine.arguments.contains("--fill-reply-script") {
+    print(WebScripts.fillReply("See you soon", url: "https://messages.google.com/web/u/0/conversations/12345", replyID: "reply-1"))
+    exit(0)
+}
+if CommandLine.arguments.contains("--dom-click-send-script") {
+    print(WebScripts.domClickSend(url: "https://messages.google.com/web/u/0/conversations/12345", text: "See you soon"))
+    exit(0)
+}
 if CommandLine.arguments.contains("--settings-script") {
     print(WebScripts.settingsPage)
     exit(0)

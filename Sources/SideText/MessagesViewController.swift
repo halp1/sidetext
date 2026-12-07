@@ -25,7 +25,7 @@ final class MessagesViewController: NSViewController {
     }
     private var pendingReplies: [PendingReply] = []
     private var activeReply: PendingReply?
-    private var replyConversationID: String?
+    private var replyComposerURL: URL?
     private var replyTimeout: DispatchWorkItem?
     private var pendingReadMessages: [IncomingMessage] = []
     private var markingRead = false
@@ -192,47 +192,42 @@ final class MessagesViewController: NSViewController {
                                                         phone: message.senderPhone, body: message.body)
         webView.evaluateJavaScript(select) { [weak self] result, _ in
             guard let self, self.activeReply?.id == reply.id else { return }
-            guard let cid = result as? String else {
+            guard let path = result as? String else {
                 self.finishReply(success: false, reason: "conversation not found")
                 return
             }
-            self.replyConversationID = cid
-            self.waitForComposer(for: reply, conversationID: cid, attempts: 0)
+            self.waitForComposer(for: reply, expectedPath: path, attempts: 0)
         }
     }
 
-    private func isReplyConversation(_ cid: String) -> Bool {
-        guard let url = webView.url, url.scheme == "https", url.host == Self.messagesHost else { return false }
-        let path = url.pathComponents
-        guard path.last == cid else { return false }
-        if path.count == 4 { return path[1] == "web" && path[2] == "conversations" }
-        return path.count == 6 && path[1] == "web" && path[2] == "u" &&
-            path[3].allSatisfy { $0.isASCII && $0.isNumber } && path[4] == "conversations"
-    }
-
-    private func waitForComposer(for reply: PendingReply, conversationID: String, attempts: Int) {
+    private func waitForComposer(for reply: PendingReply, expectedPath: String, attempts: Int) {
         guard activeReply?.id == reply.id else { return }
         guard attempts < 30 else {
             finishReply(success: false, reason: "composer not found")
             return
         }
-        let retry = { [weak self] in
-            self?.waitForComposer(for: reply, conversationID: conversationID, attempts: attempts + 1)
+        let retry: () -> Void = { [weak self] in
+            self?.waitForComposer(for: reply, expectedPath: expectedPath, attempts: attempts + 1)
         }
-        guard isReplyConversation(conversationID) else {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { retry() }
+        guard let url = webView.url, url.scheme == "https", url.host == Self.messagesHost,
+              let path = URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedPath,
+              path == expectedPath || path == expectedPath + "/" else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: retry)
             return
         }
-        webView.evaluateJavaScript(WebScripts.composerState) { [weak self] result, _ in
+        replyComposerURL = url
+        webView.evaluateJavaScript(WebScripts.fillReply(reply.text, url: url.absoluteString, replyID: reply.id.uuidString)) { [weak self] result, _ in
             guard let self, self.activeReply?.id == reply.id else { return }
-            guard ["cleared", "not-cleared"].contains(result as? String ?? ""),
-                  self.isReplyConversation(conversationID) else {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { retry() }
-                return
-            }
-            self.webView.evaluateJavaScript(WebScripts.fillReply(reply.text)) { result, _ in
-                guard self.activeReply?.id == reply.id else { return }
-                if (result as? String) != "filled" { self.finishReply(success: false, reason: "composer not found") }
+            switch result as? String {
+            case "filled":
+                break
+            case "missing", "wrong-conversation":
+                self.replyComposerURL = nil
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: retry)
+            case "draft-present":
+                self.finishReply(success: false, reason: "composer has a draft")
+            default:
+                self.finishReply(success: false, reason: "composer not found")
             }
         }
     }
@@ -262,21 +257,21 @@ final class MessagesViewController: NSViewController {
     }
 
     private func confirmSent(for replyID: UUID, retry: Bool) {
-        guard activeReply?.id == replyID, let cid = replyConversationID else { return }
-        guard isReplyConversation(cid) else {
+        guard let reply = activeReply, reply.id == replyID, let url = replyComposerURL else { return }
+        guard webView.url == url else {
             finishReply(success: false, reason: "conversation changed")
             return
         }
         webView.evaluateJavaScript(WebScripts.composerState) { [weak self] result, _ in
             guard let self, self.activeReply?.id == replyID else { return }
-            guard self.isReplyConversation(cid) else {
+            guard self.webView.url == url else {
                 self.finishReply(success: false, reason: "conversation changed")
                 return
             }
             if (result as? String) == "cleared" {
                 self.finishReply(success: true, reason: nil)
             } else if retry {
-                self.webView.evaluateJavaScript(WebScripts.domClickSend) { _, _ in
+                self.webView.evaluateJavaScript(WebScripts.domClickSend(url: url.absoluteString, text: reply.text)) { _, _ in
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { self.confirmSent(for: replyID, retry: false) }
                 }
             } else {
@@ -289,7 +284,7 @@ final class MessagesViewController: NSViewController {
         guard let reply = activeReply else { return }
         replyTimeout?.cancel()
         activeReply = nil
-        replyConversationID = nil
+        replyComposerURL = nil
         if success {
             Log.info("Reply accepted by Google Messages", category: "Reply")
             if Prefs.showWindowAfterReply { AppDelegate.shared?.showMainWindow() }
@@ -412,13 +407,14 @@ extension MessagesViewController: WKScriptMessageHandler {
         case WebScripts.loadedHandler:
             markConversationsReady()
         case WebScripts.sendButtonHandler:
-            guard activeReply != nil, let cid = replyConversationID, let body = message.body as? [String: Any] else { return }
-            guard isReplyConversation(cid) else {
+            guard let reply = activeReply, let url = replyComposerURL, let body = message.body as? [String: Any],
+                  body["replyID"] as? String == reply.id.uuidString else { return }
+            guard webView.url == url else {
                 finishReply(success: false, reason: "conversation changed")
                 return
             }
-            if body["error"] != nil {
-                finishReply(success: false, reason: "send button never enabled")
+            if let error = body["error"] as? String {
+                finishReply(success: false, reason: error == "timeout" ? "send button never enabled" : "composer changed")
             } else if let x = body["x"] as? Double, let y = body["y"] as? Double {
                 clickSendButton(at: CGPoint(x: x, y: y))
             }
