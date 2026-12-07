@@ -465,44 +465,26 @@ enum WebScripts {
     })();
     """#
 
-    /// Opens a conversation by id, or by matching the visible name/snippet in the list.
-    /// Returns the matched conversation id (or null).
-    static func selectConversation(cid: String?, name: String?, phone: String?, snippet: String?) -> String {
+    /// Opens a verified notification target or returns to the current account's list.
+    static func selectConversation(cid: String?, name: String?, phone: String?, snippet: String) -> String {
         #"""
         (function() {
-            const cid = \#(jsString(cid ?? "")), name = \#(jsString(name ?? "")),
-                  phone = \#(jsString(phone ?? "")), snippet = \#(jsString(snippet ?? ""));
-            const items = Array.from(document.querySelectorAll('mws-conversation-list-item'));
-            function idOf(item) {
-                const a = item.querySelector('a');
-                const href = a && a.getAttribute('href');
-                return href ? href.split('/').pop() : null;
+            const list = location.pathname.match(/^(\/web\/(?:u\/\d+\/)?conversations)(?:\/[^/]+)?\/?$/);
+            if (!list) { return; }
+            const selected = \#(selectVerifiedConversation(cid: cid, name: name, phone: phone, body: snippet, listScoped: true))
+            if (!selected && location.pathname !== list[1] && location.pathname !== list[1] + '/') {
+                location.href = new URL(list[1], location.href).href;
             }
-            if (cid) {
-                for (const item of items) {
-                    if (idOf(item) === cid) { item.querySelector('a').click(); return cid; }
-                }
-            }
-            function find(useSnippet) {
-                for (const item of items) {
-                    const n = (item.querySelector('[data-e2e-conversation-name]') || {}).innerText;
-                    const s = (item.querySelector('[data-e2e-conversation-snippet] span') || {}).innerText;
-                    const nameMatch = n && (n.trim() === name || (phone && n.trim() === phone));
-                    const snippetMatch = !useSnippet || (s && snippet && s.trim().indexOf(snippet.trim().slice(0, 40)) !== -1);
-                    if (nameMatch && snippetMatch) {
-                        const a = item.querySelector('a');
-                        if (a) { a.click(); return idOf(item); }
-                    }
-                }
-                return null;
-            }
-            return find(true) || find(false);
         })();
         """#
     }
 
     /// Selects a unique reply target and returns its account-specific route.
     static func selectReplyConversation(cid: String?, name: String?, phone: String?, body: String) -> String {
+        selectVerifiedConversation(cid: cid, name: name, phone: phone, body: body, listScoped: false)
+    }
+
+    private static func selectVerifiedConversation(cid: String?, name: String?, phone: String?, body: String, listScoped: Bool) -> String {
         #"""
         (function() {
             const cid = \#(jsString(cid ?? "")), body = \#(jsString(body));
@@ -510,6 +492,7 @@ enum WebScripts {
             const normalize = text => (text || '').normalize('NFC').replace(/\s+/g, ' ').trim();
             const names = [normalize(name), normalize(phone)].filter(Boolean);
             const preview = normalize(body);
+            const scope = location.pathname.match(/^(\/web\/(?:u\/\d+\/)?conversations)(?:\/[^/]+)?\/?$/);
             const matches = [];
             for (const row of document.querySelectorAll('mws-conversation-list-item')) {
                 const anchor = row.querySelector('a');
@@ -521,14 +504,14 @@ enum WebScripts {
                 if (href) {
                     try {
                         const url = new URL(href, location.href);
-                        const route = url.pathname.match(/^\/web\/(?:u\/\d+\/)?conversations\/([^/]+)\/?$/);
+                        const route = url.pathname.match(/^(\/web\/(?:u\/\d+\/)?conversations)\/([^/]+)\/?$/);
                         if (url.origin !== location.origin || !route) { continue; }
-                        id = decodeURIComponent(route[1]);
+                        if (\#(listScoped) && route[1] !== scope?.[1]) { continue; }
+                        id = decodeURIComponent(route[2]);
                         if (explicitID && explicitID !== id) { continue; }
                         path = url.pathname.replace(/\/$/, '');
                     } catch (_) { continue; }
                 } else {
-                    const scope = location.pathname.match(/^(\/web\/(?:u\/\d+\/)?conversations)(?:\/[^/]+)?\/?$/);
                     if (!id || !scope) { continue; }
                     path = scope[1] + '/' + encodeURIComponent(id);
                 }

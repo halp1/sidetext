@@ -136,12 +136,11 @@ final class MessagesViewController: NSViewController {
     }
 
     func open(message: IncomingMessage) {
-        let cid = webView.url?.host == Self.messagesHost ? message.conversationID?.nilIfEmpty : nil
-        let js = WebScripts.selectConversation(cid: cid, name: message.senderName, phone: message.senderPhone, snippet: message.body)
-        webView.evaluateJavaScript(js) { [weak self] result, _ in
-            guard let self, let cid, self.webView.url?.host == Self.messagesHost, !(result is String) else { return }
-            self.webView.load(URLRequest(url: Self.conversationsURL.appendingPathComponent(cid)))
-        }
+        guard webView.url?.host == Self.messagesHost else { return }
+        let js = WebScripts.selectConversation(cid: message.trustedConversationID?.nilIfEmpty,
+                                               name: message.senderName ?? message.title,
+                                               phone: message.senderPhone, snippet: message.body)
+        webView.evaluateJavaScript(js, completionHandler: nil)
     }
 
     // MARK: Mark read (auto-copied codes and the notification action)

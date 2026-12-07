@@ -9,6 +9,11 @@ if CommandLine.arguments.contains("--phone-status-script") {
     print(WebScripts.phoneStatus)
     exit(0)
 }
+if CommandLine.arguments.contains("--notification-open-script") {
+    let cid = CommandLine.arguments.contains("--trusted-cid") ? "12345" : nil
+    print(WebScripts.selectConversation(cid: cid, name: "Alex", phone: "+15550102030", snippet: "Meet at the park"))
+    exit(0)
+}
 if CommandLine.arguments.contains("--reply-target-script") {
     let cid = CommandLine.arguments.contains("--trusted-cid") ? "12345" : nil
     print(WebScripts.selectReplyConversation(cid: cid, name: "Acme", phone: nil, body: "Your verification code is 482913."))
