@@ -14,6 +14,10 @@ if CommandLine.arguments.contains("--reply-target-script") {
     print(WebScripts.selectReplyConversation(cid: cid, name: "Acme", phone: nil, body: "Your verification code is 482913."))
     exit(0)
 }
+if CommandLine.arguments.contains("--settings-script") {
+    print(WebScripts.settingsPage)
+    exit(0)
+}
 if CommandLine.arguments.contains("--helper-script") {
     print(WebScripts.helper)
     exit(0)

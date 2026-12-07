@@ -368,13 +368,19 @@ enum WebScripts {
             const n = document.querySelector('[data-e2e-setting-notifications]');
             if (n) {
                 const t = n.querySelector("button[role='switch']") || n.querySelector('.mat-mdc-slide-toggle button');
-                if (t && !isOn(t)) { t.click(); }
+                if (!t) { return; }
+                if (!isOn(t)) {
+                    if (t.disabled) { return; }
+                    t.click();
+                }
                 n.remove();
             }
         }
         tweak();
         const obs = new MutationObserver(tweak);
-        obs.observe(document.body || document.documentElement, { childList: true, subtree: true });
+        obs.observe(document.body || document.documentElement, {
+            childList: true, subtree: true, attributes: true, attributeFilter: ['disabled']
+        });
         setTimeout(function() { obs.disconnect(); }, 8000);
     })();
     """#

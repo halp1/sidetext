@@ -13,3 +13,4 @@ xcrun swiftc -module-cache-path "$ROOT/build/ModuleCache" -o "$ROOT/build/parser
 node "$ROOT/Tests/mark-read.test.js" "$ROOT/build/parser-tests"
 node "$ROOT/Tests/phone-status.test.js" "$ROOT/build/parser-tests"
 node "$ROOT/Tests/unread.test.js" "$ROOT/build/parser-tests"
+node "$ROOT/Tests/settings.test.js" "$ROOT/build/parser-tests"
