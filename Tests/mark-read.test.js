@@ -384,12 +384,14 @@ for (const userInput of ['pointerdown', 'keydown']) {
   })
 }
 
-test('navigation away from the target interrupts mark-read without restoring history', async () => {
-  const fixture = await run({ navigateToSettings: true })
-  assert.equal(fixture.status, 'interrupted')
-  assert.equal(fixture.stats.backs, 0)
-  assert.equal(fixture.context.location.pathname, '/web/settings')
-})
+for (const directIdentity of [false, true]) {
+  test(`intervening navigation prevents mark-read restoration (href present: ${!directIdentity})`, async () => {
+    const fixture = await run({ navigateToSettings: true, directIdentity })
+    assert.equal(fixture.status, 'interrupted')
+    assert.equal(fixture.stats.backs, 0)
+    assert.equal(fixture.context.location.pathname, '/web/settings')
+  })
+}
 
 for (const change of ['originalChanged', 'originalReadChanged']) {
   test(`${change} never reopens the original conversation and consumes new unread content`, async () => {

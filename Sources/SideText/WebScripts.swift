@@ -553,6 +553,7 @@ enum WebScripts {
             const wait = () => new Promise(resolve => setTimeout(resolve, 100));
             const normalize = text => (text || '').normalize('NFC').replace(/\s+/g, ' ').trim();
             const startURL = location.href;
+            const origin = location.origin;
             const previousFocus = document.activeElement;
             let matchFailure = 'conversation-missing';
             function target() {
@@ -616,7 +617,12 @@ enum WebScripts {
             let originalWasRead = false;
             const originallyList = /\/conversations\/?$/.test(new URL(startURL).pathname);
             const originalHistoryLength = history.length;
-            let selectedURL = null;
+            function routeID(value) {
+                const url = new URL(value);
+                const match = url.pathname.match(/^\/web\/(?:u\/\d+\/)?conversations\/([^/]+)\/?$/);
+                try { return url.origin === origin && match ? decodeURIComponent(match[1]) : null; }
+                catch (_) { return null; }
+            }
             try {
                 let row = null;
                 for (let i = 0; i < 40; i++) {
@@ -637,19 +643,17 @@ enum WebScripts {
                 originalWasRead = originalRow && unread(originalRow) === false;
                 const anchor = row.querySelector('a');
                 if (!anchor || target() !== row) { return 'unavailable'; }
-                selectedURL = anchorURL(anchor);
-                if (selectedURL && new URL(selectedURL).origin !== new URL(startURL).origin) { return 'unavailable'; }
+                const selectedURL = anchorURL(anchor);
+                const expectedID = selectedURL ? routeID(selectedURL) : anchor.getAttribute('data-e2e-conversation');
+                if (selectedURL && !expectedID) { return 'unavailable'; }
                 selected = true;
                 anchor.click();
                 for (let i = 0; i < 40; i++) {
                     await wait();
                     if (interrupted) { return 'interrupted'; }
-                    if (selectedURL && location.href !== selectedURL && location.href !== startURL) {
-                        const routeID = value => new URL(value).pathname.match(/\/conversations\/([^/]+)\/?$/)?.[1];
-                        if (new URL(location.href).origin !== new URL(startURL).origin || !routeID(selectedURL) || routeID(location.href) !== routeID(selectedURL)) {
-                            interrupted = true;
-                            return 'interrupted';
-                        }
+                    if (location.href !== startURL && (!expectedID || routeID(location.href) !== expectedID)) {
+                        interrupted = true;
+                        return 'interrupted';
                     }
                     const current = target();
                     if (!current) { return matchFailure; }
