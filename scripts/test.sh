@@ -7,6 +7,7 @@ xcrun swiftc -module-cache-path "$ROOT/build/ModuleCache" -o "$ROOT/build/parser
   "$ROOT/Sources/SideText/OTPExtractor.swift" \
   "$ROOT/Sources/SideText/IncomingMessage.swift" \
   "$ROOT/Sources/SideText/NotificationReadCandidate.swift" \
+  "$ROOT/Sources/SideText/PhoneStatusNotifications.swift" \
   "$ROOT/Sources/SideText/WebScripts.swift" \
   "$ROOT/Tests/main.swift"
 "$ROOT/build/parser-tests"

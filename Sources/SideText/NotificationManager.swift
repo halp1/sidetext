@@ -18,6 +18,7 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
     private let center = UNUserNotificationCenter.current()
     private let messageKey = "message"
     private let otpKey = "otp"
+    private var phoneNotices = PhoneStatusNotifications()
 
     enum Category {
         static let message = "NEW_MESSAGE"
@@ -117,7 +118,7 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
     }
 
     func postPhoneStatus(online: Bool) {
-        guard Prefs.showNotifications, Prefs.phoneStatusNotifications else { return }
+        guard phoneNotices.shouldPost(online: online, enabled: Prefs.showNotifications && Prefs.phoneStatusNotifications) else { return }
         let content = UNMutableNotificationContent()
         content.title = online ? "Phone back online" : "Phone offline"
         content.body = online ? "Messages can be sent and received again."

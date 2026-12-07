@@ -149,5 +149,15 @@ for result in ["read", "already-read"] {
     expect(Set(verifiedThread.identifiersToRemove(after: result)), ["tapped", "newest"], "clears verified alerts after \(result)")
 }
 
+var phoneStatus = PhoneStatusNotifications()
+expect(phoneStatus.shouldPost(online: false, enabled: false), false, "muted phone outage posts nothing")
+expect(phoneStatus.shouldPost(online: true, enabled: true), false, "re-enabling phone alerts does not announce an unreported recovery")
+expect(phoneStatus.shouldPost(online: false, enabled: true), true, "enabled phone outage posts")
+expect(phoneStatus.shouldPost(online: true, enabled: true), true, "reported phone outage gets a recovery notice")
+expect(phoneStatus.shouldPost(online: false, enabled: true), true, "a second phone outage posts")
+expect(phoneStatus.shouldPost(online: true, enabled: false), false, "muted phone recovery posts nothing")
+expect(phoneStatus.shouldPost(online: false, enabled: false), false, "a later muted phone outage posts nothing")
+expect(phoneStatus.shouldPost(online: true, enabled: true), false, "a muted recovery consumes its prior outage")
+
 print(failures == 0 ? "All tests passed" : "\(failures) test(s) failed")
 exit(failures == 0 ? 0 : 1)
