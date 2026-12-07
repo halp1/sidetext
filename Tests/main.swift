@@ -58,6 +58,14 @@ expect(m3?.conversationID, "98765432", "protobuf cid")
 expect(m3?.senderPhone, "+15550100", "protobuf phone")
 _ = proto.count
 
+// A truncated field can claim a length larger than the available payload or Int.
+for lengthBytes: [UInt8] in [[0x7f], Array(repeating: 0xff, count: 8) + [0x7f],
+                              Array(repeating: 0x80, count: 9) + [0x01]] {
+    let payload = (proto + Data([0x1a]) + Data(lengthBytes)).base64EncodedString()
+    let message = IncomingMessage.parse(["title": "Taylor", "options": ["body": "hi", "data": payload]])
+    expect(message?.conversationID, "98765432", "length overflow preserves earlier protobuf fields: \(lengthBytes)")
+}
+
 expect(IncomingMessage.parse(["title": "", "options": [:]]) == nil, true, "empty payload rejected")
 
 // Automatic handling gates every alert path on a successful copy.

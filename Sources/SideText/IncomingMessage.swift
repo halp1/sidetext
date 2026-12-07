@@ -107,9 +107,10 @@ enum Protobuf {
             case 1: i += 8
             case 5: i += 4
             case 2:
-                guard let len = varint(), i + Int(len) <= b.count else { return out }
-                let chunk = Data(b[i..<(i + Int(len))])
-                i += Int(len)
+                guard let len = varint(), len <= UInt64(b.count - i) else { return out }
+                let end = i + Int(len)
+                let chunk = Data(b[i..<end])
+                i = end
                 let nested = strings(in: chunk, depth: depth + 1)
                 if !nested.isEmpty {
                     out.append(contentsOf: nested)
