@@ -58,6 +58,14 @@ expect(OTPExtractor.extract(from: "Call me at 555 1234 tonight"), nil, "phone nu
 expect(OTPExtractor.extract(from: "🎉🎉 Order 1234: your code is 567890"), "567890", "emoji before keyword")
 expect(OTPExtractor.extract(from: "👋🏽👋🏽 Ref 2207: your code is 913377"), "913377", "skin tone emoji before keyword")
 
+let postalMessage = IncomingMessage(title: "Store", body: "Postal code 61820")
+expect(postalMessage.handleAutomaticOTP(enabled: true) { _ in true }, false, "postal code does not intercept a notification")
+expect(OTPExtractor.extract(from: "ZIP code 61820-1234"), nil, "ZIP+4 is not an OTP cue")
+expect(OTPExtractor.extract(from: "ZIP code: 61820. Code 482913"), "482913", "postal context does not hide a standalone OTP cue")
+expect(OTPExtractor.extract(from: "Verify your postal code is 61820"), nil, "a postal number stays excluded alongside an OTP cue")
+expect(OTPExtractor.extract(from: "Code 61820"), "61820", "standalone code still accepts five digits")
+expect(OTPExtractor.extract(from: "Security code: 482913"), "482913", "security code remains a supported OTP cue")
+
 // Automatic OTP handling must leave ordinary messages visible.
 for body in ["Shipping update: order 482913 is on its way.", "Your zipcode is 61820.", "Скидка по штрихкоду 123456"] {
     let message = IncomingMessage(title: "Store", body: body)

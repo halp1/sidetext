@@ -31,17 +31,28 @@ enum OTPExtractor {
         pattern: #"(?<![\w-])((?:[A-Z]{1,3}-)?\d{4,8}|\d{3}[ -]\d{3})(?![\w-])"#,
         options: [])
 
+    private static let postalCodeRegex = try! NSRegularExpression(
+        pattern: #"\b(?:postal|zip)\h+code\b(?:\h+is\b)?\h*[:=]?\h*(?:\d{5}-\d{4}|\d{4,8})(?![\w-])"#,
+        options: [.caseInsensitive])
+
     static func extract(from text: String) -> String? {
         let normalized = text.precomposedStringWithCanonicalMapping
         let lower = normalized.lowercased()
         let ns = normalized as NSString
         // Compare keyword and code offsets in UTF-16 on the same normalized text.
         let range = NSRange(location: 0, length: ns.length)
-        let keywordOffsets = keywordRegex.matches(in: normalized, range: range).map { $0.range.location }
+        let postalRanges = postalCodeRegex.matches(in: normalized, range: range).map(\.range)
+        func isPostal(_ offset: Int) -> Bool {
+            postalRanges.contains { NSLocationInRange(offset, $0) }
+        }
+        // Ignore both the generic cue and its number, without hiding a separate OTP.
+        let keywordOffsets = keywordRegex.matches(in: normalized, range: range)
+            .map { $0.range.location }.filter { !isPostal($0) }
         guard !keywordOffsets.isEmpty else { return nil }
 
         let matches = codeRegex.matches(in: normalized, range: range)
         let candidates: [(code: String, location: Int)] = matches.compactMap { m in
+            guard !isPostal(m.range.location) else { return nil }
             var code = ns.substring(with: m.range(at: 1))
             if code.contains("-"), let dash = code.lastIndex(of: "-"),
                code[code.startIndex..<dash].allSatisfy({ $0.isLetter }) {
