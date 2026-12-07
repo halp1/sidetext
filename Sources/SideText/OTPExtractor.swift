@@ -12,27 +12,34 @@ enum OTPExtractor {
         // French / Spanish / Portuguese / Italian / German
         "code de", "mot de passe", "código", "codigo", "contraseña", "senha", "codice",
         "verifica", "bestätigung", "passwort", "anmeldung", "verifizierung", "einmal",
-        // Russian / Japanese / Chinese / Korean
-        "код", "пароль", "認証", "確認コード", "コード", "验证码", "驗證碼", "校验码", "动态码", "인증", "인증번호",
+        // Russian
+        "код", "пароль",
     ]
+
+    private static let keywordRegex: NSRegularExpression = {
+        let words = keywords.map(NSRegularExpression.escapedPattern(for:)).joined(separator: "|")
+        // Japanese, Chinese, and Korean keywords can occur without spaces.
+        let unspaced = "認証|確認コード|コード|验证码|驗證碼|校验码|动态码|인증|인증번호"
+        // A lookahead includes overlapping keywords such as "security code" and "code".
+        return try! NSRegularExpression(
+            pattern: #"(?=(?<![\p{L}\p{M}])(?:\#(words))(?![\p{L}\p{M}])|(?:\#(unspaced)))"#,
+            options: [.caseInsensitive])
+    }()
 
     private static let codeRegex = try! NSRegularExpression(
         pattern: #"(?<![\w-])((?:[A-Z]{1,3}-)?\d{4,8}|\d{3}[ -]\d{3})(?![\w-])"#,
         options: [])
 
     static func extract(from text: String) -> String? {
-        let lower = text.lowercased()
-        let ns = text as NSString
-        // Offsets are UTF-16, the same units NSRegularExpression reports for the codes below.
-        // Counting keywords in Characters instead puts every emoji or accent ahead of them off
-        // by a unit or more, which can make a nearby order number win over the real code.
-        let keywordOffsets: [Int] = keywords.compactMap { keyword in
-            let range = ns.range(of: keyword, options: .caseInsensitive)
-            return range.location == NSNotFound ? nil : range.location
-        }
+        let normalized = text.precomposedStringWithCanonicalMapping
+        let lower = normalized.lowercased()
+        let ns = normalized as NSString
+        // Compare keyword and code offsets in UTF-16 on the same normalized text.
+        let range = NSRange(location: 0, length: ns.length)
+        let keywordOffsets = keywordRegex.matches(in: normalized, range: range).map { $0.range.location }
         guard !keywordOffsets.isEmpty else { return nil }
 
-        let matches = codeRegex.matches(in: text, range: NSRange(location: 0, length: ns.length))
+        let matches = codeRegex.matches(in: normalized, range: range)
         let candidates: [(code: String, location: Int)] = matches.compactMap { m in
             var code = ns.substring(with: m.range(at: 1))
             if code.contains("-"), let dash = code.lastIndex(of: "-"),

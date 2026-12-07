@@ -32,6 +32,15 @@ expect(OTPExtractor.extract(from: "Call me at 555 1234 tonight"), nil, "phone nu
 expect(OTPExtractor.extract(from: "🎉🎉 Order 1234: your code is 567890"), "567890", "emoji before keyword")
 expect(OTPExtractor.extract(from: "👋🏽👋🏽 Ref 2207: your code is 913377"), "913377", "skin tone emoji before keyword")
 
+// Automatic OTP handling must leave ordinary messages visible.
+for body in ["Shipping update: order 482913 is on its way.", "Your zipcode is 61820.", "Скидка по штрихкоду 123456"] {
+    let message = IncomingMessage(title: "Store", body: body)
+    expect(message.handleAutomaticOTP(enabled: true) { _ in true }, false, "keeps ordinary message alerts: \(body)")
+}
+expect(OTPExtractor.extract(from: "For help with your code, see ticket 908133. Your code is 482913."), "482913", "considers a later occurrence of the same keyword")
+expect(OTPExtractor.extract(from: "再送です。確認コードは 482913 です。"), "482913", "Japanese keyword can sit inside unspaced text")
+expect(OTPExtractor.extract(from: "Ihre Besta\u{308}tigung: 482913"), "482913", "matches decomposed accented keywords")
+
 // Notification payload: Google Messages dictionary form (as decompiled from Texty).
 let dictPayload: [String: Any] = [
     "title": "Alex",
