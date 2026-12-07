@@ -202,6 +202,45 @@ function makeFixture(options = {}) {
   return { context, document, target, original, unrelated, decoy, rows, composer, listAnchor, stats, originalURL: options.originalList ? listURL : originalURL, listURL }
 }
 
+function runReplyTarget(options) {
+  const fixture = makeFixture(options)
+  const args = ['--reply-target-script']
+  if (options.trustedCID) args.push('--trusted-cid')
+  const replyScript = execFileSync(process.argv[2], args, { encoding: 'utf8' })
+  fixture.status = vm.runInNewContext(replyScript, fixture.context)
+  return fixture
+}
+
+test('inline reply does not open a same-name conversation with a different preview', () => {
+  const fixture = runReplyTarget({ body: 'Another message from someone named Acme' })
+  assertNoSelection(fixture)
+  assert.equal(fixture.status, null)
+})
+
+test('inline reply can select a unique exact sender and preview', () => {
+  const fixture = runReplyTarget({ fallback: true })
+  assert.deepEqual(fixture.stats.clicks, [fixture.target.id])
+  assert.equal(fixture.status, fixture.target.id)
+})
+
+test('inline reply refuses two identical sender and preview matches', () => {
+  const fixture = runReplyTarget({ fallback: true, duplicateFallback: true })
+  assertNoSelection(fixture)
+  assert.equal(fixture.status, null)
+})
+
+test('inline reply can select a trusted ID without an href when the preview changes', () => {
+  const fixture = runReplyTarget({ trustedCID: true, directIdentity: true, body: 'The sender sent a newer message.' })
+  assert.deepEqual(fixture.stats.clicks, [fixture.target.id])
+  assert.equal(fixture.status, fixture.target.id)
+})
+
+test('inline reply with a trusted ID refuses an exact snippet on a different ID', () => {
+  const fixture = runReplyTarget({ trustedCID: true, fallback: true })
+  assertNoSelection(fixture)
+  assert.equal(fixture.status, null)
+})
+
 async function run(options = {}) {
   const fixture = makeFixture(options)
   const result = await vm.runInNewContext(`(async function () {\n${script}\n})()`, fixture.context, { timeout: 1000 })

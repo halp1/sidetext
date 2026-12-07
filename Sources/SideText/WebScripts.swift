@@ -495,6 +495,48 @@ enum WebScripts {
         """#
     }
 
+    /// Selects a unique reply target and returns the ID expected in the composer route.
+    static func selectReplyConversation(cid: String?, name: String?, phone: String?, body: String) -> String {
+        #"""
+        (function() {
+            const cid = \#(jsString(cid ?? "")), body = \#(jsString(body));
+            const name = \#(jsString(name ?? "")), phone = \#(jsString(phone ?? ""));
+            const normalize = text => (text || '').normalize('NFC').replace(/\s+/g, ' ').trim();
+            const names = [normalize(name), normalize(phone)].filter(Boolean);
+            const preview = normalize(body);
+            const matches = [];
+            for (const row of document.querySelectorAll('mws-conversation-list-item')) {
+                const anchor = row.querySelector('a');
+                if (!anchor) { continue; }
+                const explicitID = anchor.getAttribute('data-e2e-conversation');
+                const href = anchor.getAttribute('href');
+                let id = explicitID;
+                if (href) {
+                    try {
+                        const url = new URL(href, location.href);
+                        const route = url.pathname.match(/^\/web\/(?:u\/\d+\/)?conversations\/([^/]+)\/?$/);
+                        id = url.origin === location.origin && route ? decodeURIComponent(route[1]) : null;
+                    } catch (_) { id = null; }
+                }
+                if (!id) { continue; }
+                if (cid) {
+                    if (id === cid || explicitID === cid) { matches.push({ anchor, id }); }
+                } else if (preview) {
+                    const sender = row.querySelector('[data-e2e-conversation-name]');
+                    const snippets = row.querySelectorAll('[data-e2e-conversation-snippet]');
+                    if (sender && names.includes(normalize(sender.innerText || sender.textContent)) && snippets.length === 1 &&
+                        [snippets[0].innerText, snippets[0].textContent].some(text => normalize(text) === preview)) {
+                        matches.push({ anchor, id });
+                    }
+                }
+            }
+            if (matches.length !== 1) { return null; }
+            matches[0].anchor.click();
+            return matches[0].id;
+        })();
+        """#
+    }
+
     /// Google Messages has no mark-read menu action. Select the verified OTP thread,
     /// verify the actual read attribute, then restore the previous route when safe.
     static func markConversationRead(cid: String, body: String, senderName: String? = nil, phone: String? = nil) -> String {
