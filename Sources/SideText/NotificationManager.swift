@@ -58,7 +58,7 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
             DispatchQueue.main.async {
                 let alert = NSAlert()
                 alert.messageText = "Notifications Disabled"
-                alert.informativeText = "SideText needs notification access to alert you about new messages. Enable notifications in System Settings."
+                alert.informativeText = "Messages needs notification access to alert you about new messages. Enable notifications in System Settings."
                 alert.addButton(withTitle: "Open System Settings")
                 alert.addButton(withTitle: "Cancel")
                 if alert.runModal() == .alertFirstButtonReturn { Self.openNotificationSettings() }

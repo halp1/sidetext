@@ -40,7 +40,7 @@ enum LoginItem {
             Log.error("Login item update failed: \(error)", category: "App")
             let alert = NSAlert()
             alert.messageText = "Launch on Login"
-            alert.informativeText = "SideText couldn't update the login items list:\n\n\(error.localizedDescription)"
+            alert.informativeText = "Messages couldn't update the login items list:\n\n\(error.localizedDescription)"
             alert.addButton(withTitle: "Open Login Items")
             alert.addButton(withTitle: "OK")
             if alert.runModal() == .alertFirstButtonReturn { SMAppService.openSystemSettingsLoginItems() }
@@ -54,7 +54,7 @@ final class SettingsWindowController: NSWindowController {
     private let downloadPopup = NSPopUpButton()
     private let zoomLabel = NSTextField(labelWithString: "")
     private let zoomSlider = NSSlider(value: 1, minValue: 0.5, maxValue: 2.0, target: nil, action: nil)
-    private let loginCheckbox = NSButton(checkboxWithTitle: "Open SideText at login", target: nil, action: nil)
+    private let loginCheckbox = NSButton(checkboxWithTitle: "Open Messages at login", target: nil, action: nil)
 
     convenience init() {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 560),
@@ -117,7 +117,7 @@ final class SettingsWindowController: NSWindowController {
 
         let notifSettings = NSButton(title: "Notification Settings…", target: self, action: #selector(openNotificationSettings))
 
-        let bounce = popup(["Once", "Until SideText is opened"], key: Prefs.Key.bounceType)
+        let bounce = popup(["Once", "Until Messages is opened"], key: Prefs.Key.bounceType)
         let space = popup(["Follow Active Space", "Retain Original Space"], key: Prefs.Key.windowSpaceBehaviour)
         let scroll = popup(["System", "Google Messages"], key: Prefs.Key.scrollBarStyle)
 

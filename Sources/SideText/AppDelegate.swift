@@ -112,16 +112,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, Noti
     private func showWelcome() {
         showMainWindow()
         let alert = NSAlert()
-        alert.messageText = "Welcome to SideText"
+        alert.messageText = "Welcome to Messages"
         alert.informativeText = """
-        SideText brings Google Messages to your Mac so you can text from your Android phone. \
+        Messages brings Google Messages to your Mac so you can text from your Android phone. \
         It supports RCS, full-size photos and videos, and reactions.
 
         Pair your phone by scanning the QR code with Google Messages (Device pairing). \
-        SideText keeps running in the background and notifies you when new messages arrive.
+        Messages keeps running in the background and notifies you when new messages arrive.
         """
         alert.addButton(withTitle: "Continue")
-        let checkbox = NSButton(checkboxWithTitle: "Open SideText at login", target: nil, action: nil)
+        let checkbox = NSButton(checkboxWithTitle: "Open Messages at login", target: nil, action: nil)
         checkbox.state = .off
         alert.accessoryView = checkbox
         if alert.runModal() == .alertFirstButtonReturn, checkbox.state == .on { LoginItem.set(true) }
@@ -165,7 +165,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, Noti
 
     private func buildMainMenu() {
         let main = NSMenu()
-        let name = "SideText"
+        let name = "Messages"
 
         let appMenu = NSMenu()
         appMenu.addItem(withTitle: "About \(name)", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")

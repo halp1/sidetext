@@ -1,4 +1,4 @@
-# SideText
+# Messages
 
 A native macOS client for Google Messages for Web. It's a clean-room rebuild of the
 features in **Texty 1.3.13** (Tunabelly Software, `com.tunabelly.androidsms`), with everything
@@ -8,7 +8,7 @@ prompt. No Texty code or artwork is included; [docs/FINDINGS.md](docs/FINDINGS.m
 ## Build
 
 ```bash
-scripts/build-app.sh            # -> build/SideText.app (universal, ad-hoc signed, sandboxed)
+scripts/build-app.sh            # -> build/Messages.app (universal, ad-hoc signed, sandboxed)
 scripts/build-app.sh --install  # also copies it to /Applications
 scripts/test.sh                 # OTP, payload, mark-read and phone status tests (requires Node.js)
 ```
@@ -19,7 +19,7 @@ to sign with a real certificate.
 
 ## Features
 
-| Feature | Texty | SideText |
+| Feature | Texty | Messages |
 |---|---|---|
 | Google Messages in a native window, runs in background | Free | ✓ |
 | Native notifications for new messages | Free | ✓ |
